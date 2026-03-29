@@ -176,3 +176,9 @@ GET    /loans/stats/summary  Statistiques
 
 Projet réalisé dans le cadre de l'Examen Pratique DevOps  
 Master 1 Intelligence Artificielle — DIT Dakar 2026
+
+Membre:
+-BAMBA ISSOUF
+-DIALLO MODY AMADOU
+-BOUKARY Dahanny Mouktadirou
+-DIBA Mouhamadou Moustapha
