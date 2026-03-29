@@ -41,7 +41,7 @@
 
 ```bash
 # 1. Cloner le projet
-git clone https://github.com/votre-compte/dit-bibliotheque.git
+git clone https://github.com/iscarter/dit-bibliotheque.git
 cd dit-bibliotheque
 
 # 2. Lancer tous les services
