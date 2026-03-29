@@ -1,0 +1,123 @@
+version: "3.9"
+
+services:
+  # ─── Base de données ───────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: dit_postgres
+    environment:
+      POSTGRES_USER: dituser
+      POSTGRES_PASSWORD: ditpassword
+      POSTGRES_DB: bibliotheque
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - dit_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dituser -d bibliotheque"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Microservice Livres ───────────────────────────────────────
+  book_service:
+    build:
+      context: ./backend/book_service
+      dockerfile: Dockerfile
+    container_name: dit_book_service
+    environment:
+      DATABASE_URL: postgresql://dituser:ditpassword@postgres:5432/bibliotheque
+      SERVICE_NAME: book_service
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dit_network
+    restart: unless-stopped
+
+  # ─── Microservice Utilisateurs ────────────────────────────────
+  user_service:
+    build:
+      context: ./backend/user_service
+      dockerfile: Dockerfile
+    container_name: dit_user_service
+    environment:
+      DATABASE_URL: postgresql://dituser:ditpassword@postgres:5432/bibliotheque
+      SERVICE_NAME: user_service
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dit_network
+    restart: unless-stopped
+
+  # ─── Microservice Emprunts ────────────────────────────────────
+  loan_service:
+    build:
+      context: ./backend/loan_service
+      dockerfile: Dockerfile
+    container_name: dit_loan_service
+    environment:
+      DATABASE_URL: postgresql://dituser:ditpassword@postgres:5432/bibliotheque
+      BOOK_SERVICE_URL: http://book_service:8001
+      USER_SERVICE_URL: http://user_service:8002
+      SERVICE_NAME: loan_service
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      book_service:
+        condition: service_started
+      user_service:
+        condition: service_started
+    networks:
+      - dit_network
+    restart: unless-stopped
+
+  # ─── Frontend React ───────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dit_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - book_service
+      - user_service
+      - loan_service
+    networks:
+      - dit_network
+    restart: unless-stopped
+
+  # ─── Nginx Reverse Proxy ──────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: dit_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - frontend
+      - book_service
+      - user_service
+      - loan_service
+    networks:
+      - dit_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  dit_network:
+    driver: bridge
